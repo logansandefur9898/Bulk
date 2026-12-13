@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bulk">
+<meta name="theme-color" content="#4fb3e8">
+<title>Bulk tracker</title>
+<meta name="claude:search" content="A personal bulking tracker that charts each morning weigh-in against a straight goal-pace line up to a target weight. It shows the latest weight, a 5-reading moving average, tomorrow's pace target and pounds left to gain, with a month view and a full-plan view. Looks like a sports stat page: a sky-blue header band with big figures over a line chart.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e8eef5);--mute:light-dark(#4a5a70,#9fb0c4);--band:light-dark(#4fb3e8,#123a5c);--bandink:light-dark(#10223a,#e8eef5);--acc:#ff7a1a;--line:light-dark(#e3e8ee,#1f3147)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1{font:600 clamp(28px,6vw,44px)/1.05 Outfit,system-ui,sans-serif;margin:0 0 6px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--band);color:var(--bandink);padding:22px 0 20px}
+.sub{margin:0 0 16px;font-size:15px;opacity:.85}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px}
+@media(min-width:720px){.figs{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.fig b{display:block;font:600 30px/1.1 Outfit,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.fig span{font-size:13px}
+.fig.hot b{color:var(--acc)}
+</style>
+<header><div class="wrap">
+<h1 id="head">Bulk tracker</h1>
+<p class="sub" id="sub">Goal: 225 lb by Jun 20, 2027</p>
+<div class="figs">
+<div class="fig"><b id="fLast">–</b><span id="fLastL">Latest weigh-in</span></div>
+<div class="fig"><b id="fMa">–</b><span>5-reading average</span></div>
+<div class="fig hot"><b id="fTom">–</b><span id="fTomL">Tomorrow's pace target</span></div>
+<div class="fig"><b id="fLeft">–</b><span>Pounds to gain</span></div>
+</div>
+</div></header>
+<style>
+main{padding:18px 0 28px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:8px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{font:500 15px Inter,sans-serif;min-height:44px;padding:0 16px;border:0;background:transparent;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.leg{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--mute)}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.cv{position:relative;height:440px}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+</style>
+<style>
+form{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:0 0 16px}
+form label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:4px}
+form input{font:16px Inter,sans-serif;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:150px}
+.go{font:500 16px Inter,sans-serif;min-height:44px;padding:0 20px;border:0;border-radius:10px;background:var(--acc);color:#fff;cursor:pointer}
+.err{flex-basis:100%;color:#d23b3b;font-size:13px;margin:0;min-height:1em}
+.log{list-style:none;padding:0;margin:20px 0 0;border-top:1px solid var(--line)}
+.log li{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.log button{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--mute);font:14px Inter,sans-serif;cursor:pointer}
+details{margin-top:20px;font-size:14px}
+</style>
+<main><div class="wrap">
+<form id="f">
+<label>Date<input type="date" id="iDate" required></label>
+<label>Morning weight (lb)<input type="number" id="iW" step="0.1" min="50" max="500" inputmode="decimal" required></label>
+<button class="go" type="submit">Log weight</button>
+<p class="err" id="err" aria-live="polite"></p>
+</form>
+<div class="bar">
+<div class="seg" role="group" aria-label="Chart range"><button id="bMonth" aria-pressed="true">This month</button><button id="bFull" aria-pressed="false">Full plan</button></div>
+<div class="leg"><span><i style="background:#257de0"></i>Weight</span><span><i style="background:#84cc16"></i>Goal pace, dotted</span><span><i style="background:#eab308"></i>Tomorrow's pace</span><span><i style="background:#0d9488"></i>5-reading avg, long dash</span></div>
+</div>
+<div class="cv"><canvas id="cv" role="img" aria-label="Morning weight against the goal-pace line">Morning weights charted against a straight pace line to 185 lb on Feb 14.</canvas></div>
+<h2 style="font:600 20px Outfit,sans-serif;margin:24px 0 0">Weigh-ins</h2>
+<ul class="log" id="log"></ul>
+<details><summary>Goal settings</summary>
+<form id="g" style="margin-top:10px">
+<label>Start date<input type="date" id="gSd"></label>
+<label>Start weight<input type="number" id="gSw" step="0.1"></label>
+<label>Goal weight<input type="number" id="gGw" step="0.1"></label>
+<label>Goal date<input type="date" id="gGd"></label>
+<button class="go" type="submit">Save goal</button>
+</form></details>
+<p class="note">Weigh-ins are saved on this phone only.</p>
+</div></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+{
+const KEY='bulk-tracker-v1';
+let S={log:[["2026-12-13",203.8]],goal:225,start:["2026-12-13",203.8],end:"2027-06-20"};
+try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&Array.isArray(v.log))S=v}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+let LOG,GOAL,START,END;
+const day=s=>{const [y,m,d]=s.split('-').map(Number);return Math.round(Date.UTC(y,m-1,d)/864e5)};
+const fromDay=n=>new Date(n*864e5);
+const fmt=n=>{const d=fromDay(n);return d.toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'})};
+const now=new Date(), today=Math.round(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/864e5);
+let s0,e0,rate,pts,ma,last,lastMa,ref,tom,tomPace;
+const paceAt=d=>Math.min(GOAL,START[1]+rate*(d-s0));
+const $=id=>document.getElementById(id);
+const iso=n=>fromDay(n).toISOString().slice(0,10);
+function compute(){
+LOG=S.log.slice().sort((a,b)=>a[0]<b[0]?-1:1);GOAL=S.goal;START=S.start;END=S.end;
+s0=day(START[0]);e0=day(END);rate=(GOAL-START[1])/(e0-s0);
+pts=LOG.map(([d,w])=>({x:day(d),y:w,n:fmt(day(d))}));
+ma=pts.map((p,i)=>i<4?null:{x:p.x,y:Math.round(pts.slice(i-4,i+1).reduce((a,b)=>a+b.y,0)/5*10)/10,n:p.n}).filter(Boolean);
+last=pts[pts.length-1];lastMa=ma[ma.length-1]||null;ref=lastMa||last;
+tom=today+1;tomPace=paceAt(tom);
+$('fLast').textContent=last.y.toFixed(1);
+$('fLastL').textContent='Latest weigh-in, '+last.n;
+$('fMa').textContent=lastMa?lastMa.y.toFixed(1):'–';
+$('fTom').textContent=tomPace.toFixed(1);
+$('fTomL').textContent='Pace target for '+fmt(tom);
+$('fLeft').textContent=Math.max(0,GOAL-last.y).toFixed(1);
+const diff=ref.y-paceAt(ref.x);
+$('head').textContent=pts.length<2?'Bulk starts at '+START[1].toFixed(1):Math.abs(diff)<0.3?'Right on pace for 225':diff>0?diff.toFixed(1)+' lb ahead of pace':Math.abs(diff).toFixed(1)+' lb behind pace';
+$('sub').textContent='Goal: '+GOAL+' lb by '+fmt(e0)+', '+fromDay(e0).getUTCFullYear()+(lastMa?' · based on the 5-reading average':'');
+$('log').innerHTML=LOG.slice().reverse().map(([d,w])=>'<li><span>'+fmt(day(d))+' · '+Number(w).toFixed(1)+' lb</span><button data-d="'+d+'" aria-label="Delete '+d+'">Delete</button></li>').join('');
+$('gSd').value=START[0];$('gSw').value=START[1];$('gGw').value=GOAL;$('gGd').value=END;
+}
+
+const mode=document.documentElement.dataset.theme;
+const dark=mode?mode==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
+const ink=dark?'#e8eef5':'#10223a', sec=dark?'#9fb0c4':'#4a5a70', surf=dark?'#0b1726':'#ffffff';
+const blue=dark?'#338ced':'#257de0', lime='#84cc16', teal='#0d9488', yellow='#eab308', grid=dark?'#1f3147':'#e7e7e7';
+const hit=(a,b)=>a.x0<b.x1&&b.x0<a.x1&&a.y0<b.y1&&b.y0<a.y1;
+
+function range(full){
+  const lt=fromDay(last.x), y=lt.getUTCFullYear(), m=lt.getUTCMonth();
+  if(full) return [Math.min(pts[0].x,s0),e0];
+  const a=Math.round(Date.UTC(y,m,1)/864e5), b=Math.round(Date.UTC(y,m+1,0)/864e5);
+  return [a,Math.min(b,Math.max(e0,a+13))];
+}
+function ticks(a,b){const out=[a];const step=(b-a)>120?30:(b-a)>45?14:5;for(let d=a+step;d<b-2;d+=step)out.push(d);out.push(b);return out}
+
+let chart;
+function draw(full){
+  const [a,b]=range(full);
+  const vis=pts.filter(p=>p.x>=a&&p.x<=b);
+  const pend=Math.min(b,e0);
+  const pace=[{x:Math.max(a,s0),y:paceAt(Math.max(a,s0)),n:''},{x:pend,y:paceAt(pend),n:fmt(pend)}];
+  const ys=vis.map(p=>p.y).concat([paceAt(pend),paceAt(Math.max(a,s0))]);
+  const ymin=Math.floor(Math.min(...ys)-2), ymax=Math.ceil(Math.max(...ys)+3);
+  const marks=[];
+  if(tom>=a&&tom<=b&&tom<=e0) marks.push([tom,yellow,['R']]);
+  marks.push([pend,lime,['L','R']]);
+  const pl={id:'pl',afterDatasetsDraw(c){
+    const ctx=c.ctx, meta=c.getDatasetMeta(0), sx=c.scales.x, sy=c.scales.y, A=c.chartArea;
+    ctx.save(); const obs=[];
+    meta.data.forEach(p=>obs.push({x0:p.x-5,y0:p.y-5,x1:p.x+5,y1:p.y+5}));
+    const pm=marks.map(([d,col,sides])=>{const v=paceAt(d),x=sx.getPixelForValue(d),y=sy.getPixelForValue(v);obs.push({x0:x-4,y0:y-4,x1:x+4,y1:y+4});return {x,y,col,sides,t:v.toFixed(1)}});
+    ctx.font='500 12px Inter,sans-serif'; const pl2=[];
+    pm.forEach(m=>{const tw=ctx.measureText(m.t).width;let best=null;const cands=[];
+      for(const dy of [0,-14,14,-26,26,-38,38,-52,52,-66,66]) for(const s of m.sides) cands.push([s,dy]);
+      for(const [side,dy] of cands){const x0=side==='R'?m.x+7:m.x-7-tw, cy=m.y+dy, bx={x0:x0-1,y0:cy-7,x1:x0+tw+1,y1:cy+7};
+        if(bx.y0<A.top||bx.y1>A.bottom||bx.x0<A.left||bx.x1>A.right) continue;
+        if(obs.some(o=>hit(o,bx))) continue; best={x0,cy,dy,side,bx}; break;}
+      if(!best) best={x0:m.x+7,cy:m.y,dy:0,side:'R',bx:null};
+      if(best.bx) obs.push(best.bx); pl2.push({m,tw,...best});});
+    ctx.font='10px Inter,sans-serif'; const wl=[];
+    meta.data.forEach((p,i)=>{const t=vis[i].y.toFixed(1), tw=ctx.measureText(t).width, tx=p.x+7;let best=null;
+      for(const dy of [0,-12,12,-24,24,-36,36,-48,48,-60,60]){const cy=p.y+dy, bx={x0:tx-1,y0:cy-5.5,x1:tx+tw+1,y1:cy+5.5};
+        if(bx.y0<A.top||bx.y1>A.bottom||bx.x1>A.right) continue;
+        if(obs.some(o=>hit(o,bx))) continue; best={cy,dy,bx}; break;}
+      if(!best) best={cy:p.y,dy:0,bx:{x0:tx,y0:p.y-5.5,x1:tx+tw,y1:p.y+5.5}};
+      obs.push(best.bx); wl.push({p,t,tx,...best});});
+    wl.forEach(o=>{if(o.dy!==0){ctx.beginPath();ctx.moveTo(o.p.x+3,o.p.y+(o.dy<0?-3:3));ctx.lineTo(o.tx-2,o.cy);ctx.strokeStyle=sec;ctx.lineWidth=.75;ctx.stroke();}
+      ctx.font='10px Inter,sans-serif';ctx.fillStyle=ink;ctx.textBaseline='middle';ctx.textAlign='left';ctx.fillText(o.t,o.tx,o.cy);});
+    pl2.forEach(o=>{const m=o.m;ctx.beginPath();ctx.arc(m.x,m.y,3.5,0,Math.PI*2);ctx.fillStyle=m.col;ctx.fill();
+      if(o.dy!==0){const ex=o.side==='R'?o.x0-2:o.x0+o.tw+2;ctx.beginPath();ctx.moveTo(m.x,m.y+(o.dy<0?-4:4));ctx.lineTo(ex,o.cy);ctx.strokeStyle=m.col;ctx.lineWidth=.75;ctx.stroke();}
+      ctx.font='500 12px Inter,sans-serif';ctx.fillStyle=m.col;ctx.textBaseline='middle';ctx.textAlign='left';ctx.fillText(m.t,o.x0,o.cy);});
+    ctx.restore();}};
+  const tk=ticks(a,b);
+  if(chart) chart.destroy();
+  chart=new Chart($('cv'),{type:'line',
+    data:{datasets:[
+      {label:'Weight',data:vis,borderColor:blue,borderWidth:2,pointBackgroundColor:blue,pointBorderColor:surf,pointBorderWidth:2,pointRadius:4,tension:0},
+      {label:'Goal pace',data:pace,borderColor:lime,borderWidth:2,borderDash:[2,3],pointRadius:0,tension:0},
+      {label:'5-reading avg',data:ma.filter(p=>p.x>=a&&p.x<=b),borderColor:teal,borderWidth:2,borderDash:[12,4],pointRadius:0,tension:0}]},
+    options:{responsive:true,maintainAspectRatio:false,animation:false,layout:{padding:{top:8,right:10}},
+      plugins:{legend:{display:false},tooltip:{callbacks:{title:it=>it[0].raw.n||'',label:x=>x.dataset.label+': '+x.parsed.y.toFixed(1)+' lb'}}},
+      scales:{x:{type:'linear',min:a,max:b,grid:{display:false},afterBuildTicks:ax=>{ax.ticks=tk.map(v=>({value:v}))},ticks:{color:sec,autoSkip:false,maxRotation:0,font:{size:11},callback:v=>fmt(v)}},
+        y:{min:ymin,max:ymax,grid:{color:grid},ticks:{color:sec,font:{size:11},stepSize:2}}}},
+    plugins:[pl]});
+}
+let full=false;
+const set=f=>{full=f;$('bMonth').setAttribute('aria-pressed',!full);$('bFull').setAttribute('aria-pressed',full);draw(full)};
+const refresh=()=>{save();compute();draw(full)};
+$('iDate').value=iso(today);
+$('f').addEventListener('submit',e=>{e.preventDefault();const d=$('iDate').value,w=parseFloat($('iW').value);
+ if(!d){$('err').textContent='Pick a date first';return}
+ if(!(w>=50&&w<=500)){$('err').textContent='Enter a weight between 50 and 500';return}
+ $('err').textContent='';S.log=S.log.filter(r=>r[0]!==d);S.log.push([d,Math.round(w*10)/10]);$('iW').value='';refresh()});
+['iDate','iW'].forEach(i=>$(i).addEventListener('input',()=>$('err').textContent=''));
+$('log').addEventListener('click',e=>{const d=e.target.dataset&&e.target.dataset.d;if(!d)return;if(S.log.length<2)return;S.log=S.log.filter(r=>r[0]!==d);refresh()});
+$('g').addEventListener('submit',e=>{e.preventDefault();const sd=$('gSd').value,sw=parseFloat($('gSw').value),gw=parseFloat($('gGw').value),gd=$('gGd').value;if(sd&&gd&&sw&&gw&&day(gd)>day(sd)){S.start=[sd,sw];S.goal=gw;S.end=gd;refresh()}});
+compute();
+$('bMonth').addEventListener('click',()=>set(false));
+$('bFull').addEventListener('click',()=>set(true));
+if(window.Chart) draw(false); else addEventListener('load',()=>draw(false));
+}
+</script>
+</body>
+</html>
